@@ -223,7 +223,7 @@ at it, and which visual change breaks it: colour, light or distance?
 when it should refuse.
 
 - **Start from.** `weeks/11-pixels-and-language/lab.py` (`colour_of`, `obey`,
-  `--say`) and `soc4180.agent` (`Body`, the skills `raise_arm`, `parse`, `run`).
+  `--say`, and its live mode, `interactive()`: type an instruction, watch the turn) and `soc4180.agent` (`Body`, the skills `raise_arm`, `parse`, `run`).
 - **Measured (week 11).** The 20k-parameter model is 2.0° on trained phrasings and 2.1°
   on new ones, and about 31° (chance) for an unseen word ("crimson"). Absent balls still
   get confident peaks (up to 0.98), so the agent checks the pixel colour where the

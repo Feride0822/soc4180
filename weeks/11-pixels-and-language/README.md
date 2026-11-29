@@ -23,19 +23,37 @@ major function of `lab.py` is printed and then explained line by line (`| code |
 ## Lab class: on your laptop
 
 ```bash
-uv run weeks/11-pixels-and-language/lab.py                              # the battery, then a replay
+uv run weeks/11-pixels-and-language/lab.py                              # live: type instructions
 uv run weeks/11-pixels-and-language/lab.py --say "look at the blue ball"
-uv run weeks/11-pixels-and-language/lab.py --dim 0.3 --no-viewer
+uv run weeks/11-pixels-and-language/lab.py --battery                    # ten tests, then a replay
+uv run weeks/11-pixels-and-language/lab.py --dim 0.3 --no-viewer        # ten tests, headless
 ```
 
+**Talk to the robot (the default).** The viewer opens and takes the focus: click back on
+the terminal and type at the `you>` prompt. The robot turns live and answers:
+
+```text
+you> look at the blue ball
+robot> done: blue in the middle (waist +11 deg)   (true error -0.2 deg)
+you> look at the red ball
+robot> not in view; turning back to the front to look again
+robot> done: red in the middle (waist -43 deg)   (true error +0.3 deg)
+```
+
+Turns chain from wherever the last one ended; a ball outside the camera's ±45° view makes
+the robot face front and look once more. Also `new` (shuffle the balls), `hide green` (put
+it behind the robot), `reset`, `quit`. In Python one instruction is one call:
+`obey(body, renderer, "look at the blue ball")`. The first start imports torch (a few
+seconds, up to a minute cold) before the window appears.
+
 **What you change:** `find_ball()` itself, `THRESHOLD` (0.25), `MIN_PIXELS` (4), `GAIN`
-(0.8), and `--dim`. **What you see:** a table of ten tests (scene, instruction, what the
+(0.8), and `--dim`. **What `--battery` shows:** a table of ten tests (scene, instruction, what the
 robot says, and the **true error** from the simulator, which the robot never uses), the
 count carried out, then the viewer replaying the last turn. **Right looks like:** all 8
 looks done, every ball within 0.3° of the middle; the hidden green ball and the word
 "crimson" refused.
 
-**Try** (predict first; measured with `lab.py`):
+**Try** (predict first; measured with `lab.py --battery`):
 
 1. `THRESHOLD = 0.05`: refuses all 10. `THRESHOLD = 0.6`: says "done" 9 times, up to 39°
    off, and "sees" the hidden green ball, 149° away.

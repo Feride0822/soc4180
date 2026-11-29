@@ -1,8 +1,18 @@
 """Week 11: "look at the green ball" -- words, pixels, a turn, and a check.
 
-    uv run weeks/11-pixels-and-language/lab.py                          # the test battery, then a replay
+    uv run weeks/11-pixels-and-language/lab.py                          # live: type instructions, watch it
     uv run weeks/11-pixels-and-language/lab.py --say "look at the blue ball"
-    uv run weeks/11-pixels-and-language/lab.py --no-viewer
+    uv run weeks/11-pixels-and-language/lab.py --battery                # the test battery, then a replay
+    uv run weeks/11-pixels-and-language/lab.py --no-viewer              # the test battery, headless
+
+In Python, one instruction is one call:  obey(body, renderer, "look at the blue ball")
+
+LIVE (the default). The viewer opens and takes the focus: click back on the
+terminal, type at the prompt `you>`, and the robot turns live, then answers:
+    you> look at the blue ball
+    robot> done: blue in the middle (waist +11 deg)   (true error -0.2 deg)
+A ball outside the camera's +-45 deg view: it turns back to the front and
+looks again. Also: `new` (shuffle the balls), `hide green`, `reset`, `quit`.
 
 THE TASK. The G1 stands in front of four coloured balls (red, green, blue,
 yellow) with a camera in its head. It is told, in words, which one to look
@@ -96,7 +106,11 @@ CENTRED_DEG = 5.0     # the check: the ball within this many degrees of the midd
 # -----------------------------------------------------------------------------
 # 3. One instruction: parse, look, turn, check. Returns (ok, message, true error).
 # -----------------------------------------------------------------------------
-def obey(body, renderer, words, dim=1.0):
+def obey(body, renderer, words, dim=1.0, show=None):
+    """Carry out one instruction, e.g. obey(body, renderer, "look at the blue ball").
+
+    `show`, if given, is called every 0.02 s of simulated time (the live viewer uses it).
+    """
     from soc4180.vision import CAMERA, COLOURS, ball_direction
 
     colour = colour_of(words)
@@ -116,7 +130,10 @@ def obey(body, renderer, words, dim=1.0):
             return False, f"refused: I do not see a {colour} ball", None
         azimuth = math.atan(-uv[0])
         body.data.ctrl[w] = float(np.clip(body.data.ctrl[w] + GAIN * azimuth, lo, hi))
-        body.step(0.1)
+        for _ in range(5):                                         # 0.1 s, in five slices
+            body.step(0.02)
+            if show is not None:
+                show()
 
     uv = find_ball(picture(), rgb)                                 # the check, from the picture
     truth = math.degrees(ball_direction(body.model, body.data, ["red", "green", "blue", "yellow"].index(colour))[0])
@@ -138,12 +155,92 @@ def scene(body, seed, hide=None):
     body.reset(balls)
 
 
+# -----------------------------------------------------------------------------
+# 4. Talk to the robot: type an instruction, watch it turn in the live viewer.
+# -----------------------------------------------------------------------------
+HELP = """type an instruction, e.g.  look at the blue ball
+  new     shuffle the balls (a new scene)      reset   stand straight again
+  hide C  put the C ball behind the robot      quit    stop (or close the window)"""
+
+
+def face_front(body, show, seconds=1.0):
+    """Turn the waist smoothly back to 0 (the camera looks straight ahead)."""
+    w = body.act("waist_yaw")
+    start = float(body.data.ctrl[w])
+    n = int(seconds / 0.02)
+    for i in range(1, n + 1):
+        body.data.ctrl[w] = start * (0.5 + 0.5 * math.cos(math.pi * i / n))
+        body.step(0.02)
+        show()
+    for _ in range(15):                                            # 0.3 s to settle
+        body.step(0.02)
+        show()
+
+
+def interactive(body, renderer, dim=1.0, viewer=None):
+    """Read instructions from the terminal and obey them one by one, live."""
+    seed = 1
+    scene(body, seed)
+
+    def show():
+        if viewer is not None:
+            if not viewer.is_running():
+                raise KeyboardInterrupt
+            viewer.sync()
+            time.sleep(0.02)                                       # about real time
+
+    if viewer is not None:
+        viewer.sync()
+    print(HELP)
+    while viewer is None or viewer.is_running():
+        try:
+            words = input("\nyou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        cmd = words.lower().split()
+        if not cmd:
+            continue
+        if cmd[0] in ("quit", "exit", "q"):
+            break
+        if cmd[0] == "new":
+            seed += 1
+            scene(body, seed)
+            print(f"robot> new scene ({seed})")
+        elif cmd[0] == "reset":
+            scene(body, seed)
+            print("robot> standing straight")
+        elif cmd[0] == "hide" and len(cmd) > 1 and cmd[1] in ("red", "green", "blue", "yellow"):
+            scene(body, seed, hide=cmd[1])
+            print(f"robot> the {cmd[1]} ball is behind me now")
+        else:
+            try:
+                ok, msg, truth = obey(body, renderer, words, dim, show)
+                if msg.startswith("refused: I do not see"):          # maybe just out of view:
+                    print("robot> not in view; turning back to the front to look again")
+                    face_front(body, show)
+                    ok, msg, truth = obey(body, renderer, words, dim, show)
+            except KeyboardInterrupt:
+                break
+            err = f"   (true error {truth:+.1f} deg)" if truth is not None else ""
+            print(f"robot> {msg}{err}")
+            if not body.standing:
+                scene(body, seed)
+                print("robot> (stood back up)")
+        if viewer is not None:
+            viewer.sync()
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Week 11: look at the ball the words name.")
     ap.add_argument("--say", default=None, help="one instruction instead of the battery")
+    ap.add_argument("-i", "--interactive", action="store_true",
+                    help="type instructions in the terminal, watch the robot obey live (the default)")
+    ap.add_argument("--battery", action="store_true", help="run the 10-instruction test battery, then a replay")
     ap.add_argument("--dim", type=float, default=1.0, help="scale the lights (1 = normal)")
     ap.add_argument("--no-viewer", action="store_true")
     args = ap.parse_args(argv)
+    print("loading the camera scene (imports torch: a few seconds, up to a minute the first time)...", flush=True)
     try:
         from soc4180.agent import Body
         from soc4180.render import _new_renderer
@@ -156,6 +253,14 @@ def main(argv=None) -> int:
         body.model.light_diffuse[:] *= args.dim
         body.model.light_ambient[:] *= args.dim
     renderer = _new_renderer(body.model, RESOLUTION, RESOLUTION)
+
+    live = args.interactive or not (args.say or args.battery or args.no_viewer)
+    if live:
+        if args.no_viewer or soc4180.is_colab():
+            return interactive(body, renderer, args.dim)
+        print("opening the viewer... then CLICK THIS TERMINAL and type at  you>\n")
+        with soc4180.launch_viewer(body.model, body.data, passive=True) as viewer:
+            return interactive(body, renderer, args.dim, viewer)
 
     if args.say:
         tests = [(0, None, args.say)]
