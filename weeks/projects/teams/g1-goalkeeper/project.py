@@ -79,30 +79,49 @@ JITTER = 0.03                        # each seed moves every aim by up to 3 cm
 # =============================================================================
 REACH_SECONDS = 0.30                 # how long the arm takes to get there
 DELAY = 0.0                          # reaction delay before the arm starts (s)
+SWITCH_MARGIN = 0.02                 # the far hand must end this much closer to be chosen (m)
 
 
 def crossing(pos, vel, x_plane=HAND_X):
     """Where and when a ball in free flight crosses the plane x = x_plane.
 
-    TODO (Person 2). The ball is at `pos` (x, y, z) with velocity `vel`; only gravity G
-    acts on it. Return (point, t): the crossing point as np.array([x_plane, y, z]) and
-    the time t in seconds until it gets there.
+    The ball is at `pos` (x, y, z) with velocity `vel`; only gravity G acts on it.
+    Return (point, t): the crossing point as np.array([x_plane, y, z]) and the time t
+    in seconds until it gets there. The ball must be flying towards the plane (vx < 0).
     """
-    raise NotImplementedError("crossing() is not written yet: see the TODO in project.py")
+    t = (x_plane - pos[0]) / vel[0]               # x has no force on it: constant speed
+    y = pos[1] + vel[1] * t                       # neither has y
+    z = pos[2] + vel[2] * t - 0.5 * G * t**2      # z falls under gravity
+    return np.array([x_plane, y, z]), float(t)
+
+
+def to_robot(g1, point):
+    """A world point -> the robot frame that `reach` expects (the inverse of g1.to_world)."""
+    origin = g1.to_world(np.zeros(3))
+    axes = np.column_stack([g1.to_world(e) - origin for e in np.eye(3)])
+    return axes.T @ (point - origin)
+
+
+def choose_hand(g1, target):
+    """The hand on the ball's side, unless the other gets clearly closer to the target."""
+    near, far = ("left", "right") if target[1] > 0 else ("right", "left")
+    short = {hand: g1._reach_pose(hand, target)[1] for hand in (near, far)}   # metres short
+    return far if short[far] < short[near] - SWITCH_MARGIN else near
 
 
 def yours(g1, pos, vel):
-    """The keeper: decide where to put a hand, and drive the robot for SECONDS.
+    """The keeper: look once, wait DELAY, put one palm where the ball will cross, stay there.
 
-    TODO (Person 2). `g1` is the robot (soc4180.actions.G1); `pos` and `vel` are the
-    ball's position and velocity at the moment of the shot. Useful actions:
-        g1.hold(seconds)                                   wait in the current pose
-        g1.reach(hand, point, seconds=, hold=, back=False) palm to a point, "left" or "right"
-        g1.move(seconds, **targets)                        any other pose (lean, squat, ...)
-    The function must keep the robot running for SECONDS in total, like the twin does,
-    or the shot is not watched to its end.
+    Runs the robot for SECONDS in total, like the twin. The arm takes REACH_SECONDS, so a
+    ball arriving sooner than DELAY + REACH_SECONDS meets an arm that is still moving.
     """
-    raise NotImplementedError("yours() is not written yet: see the TODO in project.py")
+    point, _ = crossing(pos, vel)
+    target = to_robot(g1, point)
+    hand = choose_hand(g1, target)
+    if DELAY > 0:
+        g1.hold(DELAY)
+    g1.reach(hand, target, seconds=REACH_SECONDS,
+             hold=max(SECONDS - DELAY - REACH_SECONDS, 0.0), back=False)
 
 
 def twin(g1, pos, vel):
