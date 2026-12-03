@@ -13,11 +13,11 @@ THE SET-UP. The G1 stands in its home stance at the origin, facing +x. A ball
 it crosses the HAND PLANE (x = 0.30 m) at the aim point (y, z) with horizontal speed
 `speed`. Gravity acts on it; nothing else does until something touches it.
 
-    GOAL       the shot is CONCEDED if the ball gets behind the keeper (x < -0.25 m)
-               inside the goal mouth (|y| < 0.75 m, z < 1.5 m) within 2.5 s.
+    GOAL       the shot is CONCEDED if the ball crosses x = -0.25 m within 2.5 s
+               with its centre inside the 1.5 m wide by 1.5 m high opening.
                Anything else (blocked, deflected wide, dropped in front) is SAVED.
-    yours      OURS TO WRITE: at the moment of the shot the keeper is given the
-               ball's position and velocity and must get a hand in its way.
+    yours      at the moment of the shot the keeper is given the ball's position
+               and velocity and must get a hand in its way.
     twin       the same robot, the same shots, the same seeds; it stands still.
                It still saves the shots that hit its body.
 
@@ -25,9 +25,8 @@ The method (weeks/projects/README.md, section 3): the PREDICTION is written befo
 first real run; the twin changes one thing; every number comes from results.csv; the
 CHECK rule is frozen before the final runs; a fall is judged by margins, never by a float.
 
-THREE FUNCTIONS ARE EMPTY and raise NotImplementedError until we write them: `throw`
-(the shot), `crossing` (the prediction) and `yours` (the keeper). The twin, the goal
-rule, the sweep, the table, the CHECK line and the replay are complete.
+`crossing` and `yours` are the keeper team's implementation. Person 1 owns `throw`,
+the goal adjudication, and the shot/result measurements.
 """
 
 from __future__ import annotations
@@ -58,7 +57,10 @@ PREDICTION = "<write it in proposal.md first: a number, a unit and the reason>"
 CHECK_SPEED = 6.0
 MARGIN = 3
 
-# The world of the experiment.
+# The world of the experiment. The opening is a simple, centre-based 1.5 m square:
+# it is wide enough to count central and edge aims while leaving misses measurable.
+# 2.5 s exceeds the slowest unobstructed shot's 1.08 s flight to LINE_X, leaving time
+# for a deflection to settle without allowing a late ball to count as a goal.
 START = np.array([3.0, 0.0, 0.5])    # where the ball is thrown from (world, metres)
 HAND_X = 0.30                        # the plane the keeper defends with its palms
 LINE_X = -0.25                       # behind this, inside the mouth, it is a goal
@@ -66,8 +68,10 @@ MOUTH_Y, MOUTH_Z = 0.75, 1.5         # the goal mouth: |y| < 0.75, z < 1.5
 SECONDS = 2.5                        # one shot is watched this long
 G = 9.81
 
-# The shots: every aim point (y, z) on the hand plane, at every speed.
-AIMS = [(y, z) for z in (0.8, 1.0, 1.2) for y in (-0.5, -0.3, -0.1, 0.1, 0.3, 0.5)]
+# The 18 original mid/high aims plus low shots at 0.30, 0.45 and 0.60 m.
+# Low shots are in the experiment; they test whether the keeper can cover below its hands.
+AIMS = [(y, z) for z in (0.3, 0.45, 0.6, 0.8, 1.0, 1.2)
+        for y in (-0.5, -0.3, -0.1, 0.1, 0.3, 0.5)]
 SPEEDS = [3.0, 4.0, 6.0, 8.0, 10.0]
 JITTER = 0.03                        # each seed moves every aim by up to 3 cm
 
@@ -149,7 +153,28 @@ def throw(g1, aim, speed):
         v = g1.model.jnt_dofadr[g1.model.body_jntadr[g1._ball]]
     Call mujoco.mj_forward(g1.model, g1.data) after writing them.
     """
-    raise NotImplementedError("throw() is not written yet: see the TODO in project.py")
+    aim = np.asarray(aim, dtype=float)
+    if aim.shape != (2,) or not np.all(np.isfinite(aim)):
+        raise ValueError("aim must be a finite (y, z) pair")
+    if not np.isfinite(speed) or speed <= 0:
+        raise ValueError("speed must be finite and greater than zero")
+    if g1._ball_q is None:
+        raise ValueError("this G1 model has no free ball")
+
+    # The ball travels from START to HAND_X in constant time along x. Solve y
+    # directly and choose vz so gravity brings it to the requested height there.
+    flight_time = (HAND_X - START[0]) / -float(speed)
+    velocity = np.array([
+        -float(speed),
+        (aim[0] - START[1]) / flight_time,
+        (aim[1] - START[2] + 0.5 * G * flight_time**2) / flight_time,
+    ])
+    q = int(g1._ball_q)
+    v = int(g1.model.jnt_dofadr[g1.model.body_jntadr[g1._ball]])
+    g1.data.qpos[q:q + 7] = [*START, 1.0, 0.0, 0.0, 0.0]
+    g1.data.qvel[v:v + 6] = [*velocity, 0.0, 0.0, 0.0]
+    mujoco.mj_forward(g1.model, g1.data)
+    return START.copy(), velocity
 
 
 def run_once(g1, controller, speed, aim, seed, *, frames=None):
@@ -157,22 +182,57 @@ def run_once(g1, controller, speed, aim, seed, *, frames=None):
     aim = (aim[0] + rng.uniform(-JITTER, JITTER), aim[1] + rng.uniform(-JITTER, JITTER))
     g1.reset()
     seen = {"goal": False, "min_x": 9.0}
+    pos, vel = throw(g1, aim, speed)
+    _, flight_time = crossing(pos, vel)
+    started = g1.data.time
+    previous_time = 0.0
+    previous_ball = pos.copy()
+    previous_palms = {hand: g1.palm(hand) for hand in ("left", "right")}
+    at_crossing = None
 
     def tick(robot):
+        nonlocal previous_time, previous_ball, previous_palms, at_crossing
         b = robot.ball_position()
         seen["min_x"] = min(seen["min_x"], float(b[0]))
-        if b[0] < LINE_X and abs(b[1]) < MOUTH_Y and b[2] < MOUTH_Z:
-            seen["goal"] = True
+        elapsed = robot.data.time - started
+        if previous_ball[0] >= LINE_X > b[0]:
+            fraction = (LINE_X - previous_ball[0]) / (b[0] - previous_ball[0])
+            goal_point = previous_ball + fraction * (b - previous_ball)
+            goal_time = previous_time + fraction * (elapsed - previous_time)
+            if (goal_time <= SECONDS and abs(goal_point[1]) < MOUTH_Y
+                    and 0.0 <= goal_point[2] < MOUTH_Z):
+                seen["goal"] = True
+        if at_crossing is None and previous_time <= flight_time <= elapsed:
+            fraction = (flight_time - previous_time) / max(elapsed - previous_time, 1e-12)
+            ball = previous_ball + fraction * (b - previous_ball)
+            palms = {
+                hand: previous_palms[hand] + fraction * (robot.palm(hand) - previous_palms[hand])
+                for hand in ("left", "right")
+            }
+            distances = {hand: float(np.linalg.norm(palms[hand] - ball)) for hand in palms}
+            nearest = min(distances, key=distances.get)
+            at_crossing = nearest, distances[nearest]
         if frames is not None:
             frames.append(robot.data.qpos.copy())
+        previous_time = elapsed
+        previous_ball = b
+        previous_palms = {hand: robot.palm(hand) for hand in ("left", "right")}
 
     g1.on_tick = tick
-    pos, vel = throw(g1, aim, speed)
     controller(g1, pos, vel)
     g1.on_tick = None
-    return {"speed_mps": speed, "aim_y_m": round(aim[0], 3), "aim_z_m": round(aim[1], 3),
-            "seed": seed, "saved": int(not seen["goal"]), "fell": int(g1.fallen),
-            "ball_min_x_m": round(seen["min_x"], 3)}
+    return {
+        "speed_mps": speed,
+        "aim_y_m": round(aim[0], 3),
+        "aim_z_m": round(aim[1], 3),
+        "seed": seed,
+        "saved": int(not seen["goal"]),
+        "fell": int(g1.fallen),
+        "flight_time_s": round(flight_time, 3),
+        "hand_at_crossing": at_crossing[0] if at_crossing else "not_observed",
+        "palm_distance_at_crossing_m": round(at_crossing[1], 3) if at_crossing else "",
+        "ball_min_x_m": round(seen["min_x"], 3),
+    }
 
 
 # =============================================================================

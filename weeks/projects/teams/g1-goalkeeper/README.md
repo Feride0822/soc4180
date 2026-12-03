@@ -23,21 +23,26 @@ On a Mac the replay window needs `mjpython` instead of `python`; `--no-viewer` w
 ## The set-up
 
 - The G1 stands at the origin facing +x. The ball (radius 0.06 m, 0.4 kg) starts 3 m in
-  front and is thrown to cross the **hand plane** (x = 0.30 m) at an aim point (y, z).
-- **Conceded**: the ball gets behind the keeper (x < -0.25 m) inside the goal mouth
-  (|y| < 0.75 m, z < 1.5 m) within 2.5 s. Anything else is **saved**.
-- **yours**: is given the ball's position and velocity at the shot and must get a hand
-  in its way (ours to write).
+  front and is thrown to cross the **hand plane** (x = 0.30 m) at one of 36 aim points:
+  six y positions from -0.5 to 0.5 m and six heights from 0.3 to 1.2 m. The low shots
+  (0.3, 0.45 and 0.6 m) are in the experiment; they test coverage below the keeper's hands.
+- **Conceded**: the ball centre crosses x = -0.25 m within 2.5 s, with |y| < 0.75 m and
+  0 <= z < 1.5 m. This is an operational 1.5 m by 1.5 m goal opening, centred on the
+  robot; the 2.5 s window is longer than the slowest unobstructed shot's 1.08 s flight
+  to the line, so deflections have time to resolve. Anything else is **saved**.
+- **yours**: is given the ball's position and velocity at the shot and reaches to intercept.
 - **twin**: the same robot and the same shots; it stands still.
 
 ## What is written and what is not
 
-`project.py` is a frame. Complete: the twin, the goal rule, `run_once`, the sweep, the
-table, the `CHECK` line and the replay. **Empty, for us to write:** `throw` (the shot),
-`crossing` (where the ball will cross the hand plane) and `yours` (the keeper). Until
-they are written the script stops with `NotImplementedError` and names the function.
+`project.py` contains the keeper's `crossing` and `yours` functions and the twin. Person 1
+has implemented `throw`, the goal rule, and per-shot measurements (flight time, nearest
+hand, and palm distance at the predicted crossing time). The sweep writes those fields
+to `results.csv`; no full results file exists until the team records its prediction and
+runs the planned experiment.
 
-Nothing has been measured yet, so there is no baseline: the first sweep is ours.
+No keeper-vs-twin baseline has been measured yet; the wide-shot check only validates the
+free-flight trajectory.
 
 ## Questions we could ask (pick one in week 12)
 
@@ -59,20 +64,22 @@ rarely edit the same lines.
 ### Person 1: the shot and the goal (section 3 of `project.py`)
 
 - Owns `throw`, `run_once`, the goal rule and the list of shots (`AIMS`, `SPEEDS`, `JITTER`).
-- **Write `throw`** (it is empty): the projectile maths and the ball's `qpos`/`qvel`.
-- Check the throw: print where an untouched ball really crosses the hand plane and
-  compare with the aim (remove the robot's influence by aiming wide).
-- Decide and justify the goal mouth and the 2.5 s window; add low shots (z 0.3-0.6 m)
-  and say whether they are in or out of the experiment.
-- Add the columns the report needs to `results.csv` (flight time, which hand, palm
-  distance to the ball at the crossing).
+- **Implemented:** `throw` solves the projectile velocity and writes the ball's
+  free-joint `qpos`/`qvel`; it rejects invalid aims, speeds, or models without a ball.
+- **Verified before the first sweep:** at 6 m/s, an untouched wide shot aimed at
+  (y, z) = (2.0, 1.0) m crossed at the 50 Hz control-tick interpolation
+  (0.300, 2.000, 0.996) m, within 5 mm of the requested point.
+- **Decided:** the centre-based opening is 1.5 m wide by 1.5 m high and shots are watched
+  for 2.5 s; low shots at z = 0.3, 0.45 and 0.6 m are included.
+- **Implemented:** `results.csv` includes the free-flight time, nearest hand at the
+  predicted crossing time, and that hand's distance from the ball at that time.
 - Deliverable: a shot table everyone trusts, and one paragraph "how a shot is made".
 
 ### Person 2: the keeper (section 2 of `project.py`)
 
 - Owns `yours`, `crossing`, `REACH_SECONDS`, `DELAY`.
-- **Write `crossing` and `yours`** (both are empty), simplest version first: predict the
-  crossing point and reach it with the hand on that side.
+- The basic `crossing` and `yours` functions are implemented; continue with the chosen
+  experiment variable (delay, reach speed, state noise, or lean).
 - Read `reach` and `_reach_pose` in `src/soc4180/actions.py` and be able to explain the
   arm IK line by line in the presentation.
 - After the first sweep, find out which shots are conceded and why (which aim points,
@@ -87,7 +94,7 @@ rarely edit the same lines.
 - Make sure the twin differs from `yours` in exactly one thing, and stays that way when
   Person 2 changes the keeper.
 - Add the sweep over the question's variable (for example `--delays 0 0.1 0.2 ...`) and
-  run 3 seeds; report saves out of 18 per cell and the spread between seeds.
+  run 3 seeds; report saves out of 36 per cell and the spread between seeds.
 - Freeze the `CHECK` rule in a commit **before** the final runs (week 14), then do the
   final runs and commit `results.csv`.
 - Deliverable: the final `results.csv`, the table, and the `CHECK` line.

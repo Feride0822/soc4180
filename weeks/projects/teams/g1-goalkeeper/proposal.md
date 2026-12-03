@@ -9,7 +9,7 @@
 > clearly more shots than a keeper that stands still?
 
 The quantity that answers it, and its unit: the longest reaction delay (s) at which
-`yours` saves at least 3 more of 18 shots than the twin, per shot speed (m/s).
+`yours` saves at least 3 more of 36 shots than the twin, per shot speed (m/s).
 
 *(This is a draft. The team may replace it with another goalkeeper question from
 `README.md`, section "Questions we could ask".)*
@@ -30,19 +30,19 @@ keeper's reach differs.
 
 - Starts from: `project.py` in this folder (the actions library `soc4180.actions`,
   shaped like `templates/project_template.py`)
-- Sweep: reaction delay `DELAY` 0 .. 0.6 s, at shot speeds 3, 4, 6, 8, 10 m/s, over 18
-  aim points (y -0.5 .. 0.5 m, z 0.8 .. 1.2 m)
+- Sweep: reaction delay `DELAY` 0 .. 0.6 s, at shot speeds 3, 4, 6, 8, 10 m/s, over 36
+  aim points (y -0.5 .. 0.5 m; z 0.3, 0.45, 0.6, 0.8, 1.0, 1.2 m)
 - Repeats: 3 seeds (each seed moves every aim by up to 3 cm)
 - One shot takes about <seconds>; the whole sweep takes about <minutes>. Measured in week 12: yes / no.
 
 ## 5. The check rule (draft; frozen in week 14)
 
 > PASS if, at every speed up to 6 m/s and with no delay, ours saves at least 3 more of
-> 18 shots than the twin, in every seed, and the keeper falls in none of them.
+> 36 shots than the twin, in every seed, and the keeper falls in none of them.
 
 ## 6. Risks and the fallback
 
-- The save is decided by a contact, so one shot is chaotic: we count saves out of 18
+- The save is decided by a contact, so one shot is chaotic: we count saves out of 36
   per cell and never compare single shots.
 - A fast reach may tip the robot over. If it
   does at the speeds we care about, the fallback question is "how fast can the arm move
