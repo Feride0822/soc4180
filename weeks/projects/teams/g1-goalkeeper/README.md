@@ -88,9 +88,10 @@ rarely edit the same lines.
   the ball state, or a lean before the reach.
 - Deliverable: the keeper code, and a table of where on the goal it saves and where not.
 
-### Person 3: the twin, the sweep and the check (section 4 of `project.py`)
+### Person 3: the twin, the sweep and the check (section 4 of `project.py`, up to the CHECK line)
 
-- Owns `main`: the sweep, the table, the `CHECK` rule, the seeds.
+- Owns the experiment half of `main`: the sweep, the seeds, writing `results.csv`, the
+  printed table and the `CHECK` rule.
 - Make sure the twin differs from `yours` in exactly one thing, and stays that way when
   Person 2 changes the keeper.
 - Add the sweep over the question's variable (for example `--delays 0 0.1 0.2 ...`) and
@@ -99,24 +100,43 @@ rarely edit the same lines.
   final runs and commit `results.csv`.
 - Deliverable: the final `results.csv`, the table, and the `CHECK` line.
 
-### Person 4: the proposal, the report and the demo
+### Person 4: the figures and the demo (a new `figures.py`, and the replay at the end of `main`)
 
-- Owns `proposal.md`, `report.md`, `checklist.md` and the slides.
-- Get the team to write and date the prediction **before** the first real sweep; hand in
-  the proposal.
-- Write the report from `results.csv` only: every number in it must be in that file.
-- Prepare the demo: two replays that tell the story (a save and a goal with the same
-  shot, `yours` and then `twin`), and test them on the laptop used for the talk.
-- Run `checklist.md` before the presentation and collect the questions the instructor
-  might ask; make sure each member can answer for their part.
-- Deliverable: the proposal, the report, the slides, and a rehearsed demo.
+- Owns `figures.py` (new, to write) and the replay block at the end of `main` (after the
+  `CHECK` line). Reads `results.csv`; never runs the experiment itself, so Person 3 and
+  Person 4 do not edit the same lines.
+- Write `figures.py`: it reads `results.csv` and draws the report's figures with
+  matplotlib (in the lock file), for example saves against the question's variable,
+  one line for `yours` and one for the twin, and a goal-mouth map of saved and conceded
+  aim points. The project rules require every figure to be drawn by a script in our
+  folder.
+- Add a way to choose the demo shots from `results.csv`: find a shot that `yours` saves
+  and the twin concedes, and replay it twice (`--replay yours`, then `--replay twin`).
+- Test the replay on the laptop used for the talk (on a Mac the window needs `mjpython`).
+- Deliverable: `figures.py`, the figures it draws, and two rehearsed replays.
+
+### Everyone: the documents
+
+The writing is shared so that each person explains their own code.
+
+| document | who |
+| --- | --- |
+| `proposal.md` (with the dated prediction, **before** the first real sweep) | all agree on it; Person 3 hands it in |
+| report: setup (the shot, the goal rule) | Person 1 |
+| report: the keeper, and why shots are conceded | Person 2 |
+| report: the twin, the results table, the `CHECK` line | Person 3 |
+| report: the figures; putting the report together | Person 4 |
+| slides | each person makes the slides for their own part |
+| `checklist.md` before the presentation | Person 4 runs it, all fix |
+
+Every number in the report must be in `results.csv`.
 
 ### Together
 
 | week | what | who |
 | --- | --- | --- |
-| 12 | choose the question, write the prediction; `throw`, `crossing`, `yours` written and a first small sweep runs | all; Person 4 hands in the proposal |
-| 13 | the real experiment and a first sweep; check-in 1 (runs headless in class) | Persons 1, 2 build; Person 3 runs |
-| 14 | 3 seeds, margins, the `CHECK` rule frozen and committed; check-in 2 | Person 3 leads; Person 2 explains the failures |
-| 15 | final runs, report draft, demo rehearsal | Person 4 leads; all review |
+| 12 | choose the question, write the prediction; `throw`, `crossing`, `yours` written and a first small sweep runs | all; Person 3 hands in the proposal |
+| 13 | the real experiment and a first sweep; check-in 1 (runs headless in class) | Persons 1, 2 build; Person 3 runs; Person 4 draws the first figure from that sweep |
+| 14 | 3 seeds, margins, the `CHECK` rule frozen and committed; check-in 2 | Person 3 leads; Person 2 explains the failures; Person 4 picks the demo shots |
+| 15 | final runs, report draft, demo rehearsal | each writes their report section; Person 4 assembles it and runs the demo |
 | final slot | the presentation | all |
