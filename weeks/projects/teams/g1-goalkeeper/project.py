@@ -43,6 +43,7 @@ import numpy as np
 
 import soc4180
 from soc4180.actions import G1
+from soc4180.models import robot_path
 
 HERE = pathlib.Path(__file__).resolve().parent
 
@@ -74,6 +75,84 @@ AIMS = [(y, z) for z in (0.3, 0.45, 0.6, 0.8, 1.0, 1.2)
         for y in (-0.5, -0.3, -0.1, 0.1, 0.3, 0.5)]
 SPEEDS = [3.0, 4.0, 6.0, 8.0, 10.0]
 JITTER = 0.03                        # each seed moves every aim by up to 3 cm
+
+# The goal frame on the goal line around the mouth above. SOLID_GOAL True: the posts and
+# crossbar stop the ball (one that hits a post can bounce out), and the net catches it.
+# False: the goal is only drawn and nothing collides with it. Part of the experiment:
+# keep it fixed from the prediction on.
+SOLID_GOAL = True
+POST_RADIUS = 0.04
+NET_DEPTH = 0.6
+NET_WALL = 0.10      # half-thickness of the net's invisible catching walls (m)
+
+
+def add_goal(spec):
+    """Add posts, a crossbar and a net to an MjSpec, the mouth's inside edges on the rule's.
+
+    The net you see is thin and never collides. When SOLID_GOAL is on, what catches the
+    ball is invisible: thick walls behind the visible net, and a mat on the goal's floor.
+    Both were measured necessary (8-12 m/s shots, the robot standing still):
+      * a 5 mm wall lets a 12 m/s ball through: it sinks into the soft contact past the
+        wall's middle and is pushed out of the back (it ended 5.6 m behind the goal);
+      * a rigid wall throws the ball back, and it rolls out in front of the goal (up to
+        1.5 m in front); the mat's rolling friction 0.05 stops it: every test ball ended
+        0.5-0.8 m behind the goal line.
+    """
+    solid = 1 if SOLID_GOAL else 0
+    white, net = [1.0, 1.0, 1.0, 1.0], [1.0, 1.0, 1.0, 0.25]
+    r, w, h, d, t = POST_RADIUS, MOUTH_Y + POST_RADIUS, MOUTH_Z + POST_RADIUS, NET_DEPTH, NET_WALL
+    cyl, box = mujoco.mjtGeom.mjGEOM_CYLINDER, mujoco.mjtGeom.mjGEOM_BOX
+    frame = [  # (name, half sizes, centre, quaternion): what the ball can hit
+        ("goal_post_left", [r, h / 2, 0], [LINE_X, +w, h / 2], [1, 0, 0, 0]),
+        ("goal_post_right", [r, h / 2, 0], [LINE_X, -w, h / 2], [1, 0, 0, 0]),
+        ("goal_crossbar", [r, w + r, 0], [LINE_X, 0, h], [0.7071068, 0.7071068, 0, 0]),
+    ]
+    for name, size, pos, quat in frame:
+        spec.worldbody.add_geom(name=name, type=cyl, size=size, pos=pos, quat=quat, rgba=white,
+                                contype=solid, conaffinity=solid)
+    net_drawn = [  # (name, half sizes, centre): what you see, never collides
+        ("goal_net_back", [0.005, w, h / 2], [LINE_X - d, 0, h / 2]),
+        ("goal_net_left", [d / 2, 0.005, h / 2], [LINE_X - d / 2, +w, h / 2]),
+        ("goal_net_right", [d / 2, 0.005, h / 2], [LINE_X - d / 2, -w, h / 2]),
+        ("goal_net_top", [d / 2, w, 0.005], [LINE_X - d / 2, 0, h]),
+    ]
+    for name, size, pos in net_drawn:
+        spec.worldbody.add_geom(name=name, type=box, size=size, pos=pos, rgba=net,
+                                contype=0, conaffinity=0)
+    if not SOLID_GOAL:
+        return
+    catch = [  # (name, half sizes, centre): invisible, each wall's inside face on the drawn net
+        ("goal_catch_back", [t, w + t, h / 2 + t], [LINE_X - d - t, 0, h / 2]),
+        ("goal_catch_left", [d / 2, t, h / 2], [LINE_X - d / 2, +(w + t), h / 2]),
+        ("goal_catch_right", [d / 2, t, h / 2], [LINE_X - d / 2, -(w + t), h / 2]),
+        ("goal_catch_top", [d / 2, w, t], [LINE_X - d / 2, 0, h + t]),
+    ]
+    for name, size, pos in catch:   # priority 2 beats the ball's 1: the wall's softness rules
+        spec.worldbody.add_geom(name=name, type=box, size=size, pos=pos, rgba=[0, 0, 0, 0],
+                                group=4, priority=2, solref=[0.02, 4])
+    spec.worldbody.add_geom(name="goal_mat", type=box, size=[d / 2, w, 0.005],
+                            pos=[LINE_X - d / 2, 0, -0.004], rgba=[0, 0, 0, 0], group=4,
+                            priority=2, condim=6, friction=[1.0, 0.3, 0.05])
+
+
+class KeeperG1(G1):
+    """The course's G1 with its ball, plus the goal behind it."""
+
+    @staticmethod
+    def _build(model, ball):
+        # The scene and the ball are copied from G1._build in src/soc4180/actions.py;
+        # only add_goal() is new.
+        spec = mujoco.MjSpec.from_file(str(robot_path(
+            "unitree_g1", "scene_with_hands" if model.nu > 29 else "scene")))
+        body = spec.worldbody.add_body(name="ball", pos=[3.0, 3.0, 0.06])
+        body.add_freejoint()
+        body.add_geom(type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[0.06, 0, 0], mass=0.4,
+                      rgba=[1.0, 0.45, 0.1, 1.0], condim=6, priority=1,
+                      friction=[0.7, 0.02, 0.002])
+        for key in spec.keys:  # the keyframe must cover the ball's 7 numbers too
+            key.qpos = list(key.qpos) + [3.0, 3.0, 0.06, 1.0, 0.0, 0.0, 0.0]
+        add_goal(spec)
+        return spec.compile()
 
 
 # =============================================================================
@@ -250,7 +329,7 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     print(f"QUESTION   {QUESTION}\nPREDICTION {PREDICTION}\n")
-    g1 = G1()                                   # one robot, reset before every shot
+    g1 = KeeperG1()                             # one robot, reset before every shot
     rows, t0 = [], time.time()
     for name, ctl in CONTROLLERS.items():
         for seed in args.seeds:
