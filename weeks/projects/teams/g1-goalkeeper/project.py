@@ -139,7 +139,7 @@ class KeeperG1(G1):
     """The course's G1 with its ball, plus the goal behind it."""
 
     @staticmethod
-    def _build(model, ball):
+    def _build(model, _ball):
         # The scene and the ball are copied from G1._build in src/soc4180/actions.py;
         # only add_goal() is new.
         spec = mujoco.MjSpec.from_file(str(robot_path(
@@ -207,12 +207,29 @@ def yours(g1, pos, vel):
              hold=max(SECONDS - DELAY - REACH_SECONDS, 0.0), back=False)
 
 
+def trained(g1, pos, vel):
+    """Use trained arm targets, then refine them against the live robot kinematics."""
+    from train import ARM_JOINTS, predict_arm
+
+    point, _ = crossing(pos, vel)
+    target = to_robot(g1, point)
+    hand = choose_hand(g1, target)
+    initial = g1.target(**{f"{hand}_arm": predict_arm(target, hand)})
+    pose, _ = g1._reach_pose(hand, target, base=initial, iterations=8)
+    angles = [
+        pose.q[g1.model.jnt_qposadr[g1.model.joint(f"{hand}_{name}_joint").id]]
+        for name in ARM_JOINTS
+    ]
+    g1.move(seconds=REACH_SECONDS, **{f"{hand}_arm": angles})
+    g1.hold(max(SECONDS - REACH_SECONDS, 0.0))
+
+
 def twin(g1, pos, vel):
     """The twin: identical, except that it does not move."""
     g1.hold(SECONDS)
 
 
-CONTROLLERS = {"yours": yours, "twin": twin}
+CONTROLLERS = {"yours": yours, "trained": trained, "twin": twin}
 
 
 # =============================================================================
@@ -221,10 +238,9 @@ CONTROLLERS = {"yours": yours, "twin": twin}
 def throw(g1, aim, speed):
     """Place the ball at START, flying so that it crosses the hand plane at `aim`.
 
-    TODO (Person 1). `aim` is (y, z) on the plane x = HAND_X; `speed` is the ball's
-    horizontal speed in m/s. Work out the velocity that takes the ball from START to the
-    aim point under gravity G, write the ball's position and velocity into the
-    simulation, and return (position, velocity) as two arrays of 3 numbers.
+    `aim` is (y, z) on the plane x = HAND_X; `speed` is the ball's horizontal speed in
+    m/s. Solve the velocity from START to the aim point under gravity G, write the ball's
+    position and velocity into the simulation, and return both as arrays of 3 numbers.
 
     The ball is a free body: 7 numbers in qpos (x, y, z, then the quaternion 1, 0, 0, 0)
     starting at index `q`, and 6 in qvel (3 linear, 3 angular) starting at index `v`:
@@ -299,6 +315,11 @@ def run_once(g1, controller, speed, aim, seed, *, frames=None):
 
     g1.on_tick = tick
     controller(g1, pos, vel)
+    while g1.data.time - started < SECONDS:
+        for _ in range(g1.decimation):
+            mujoco.mj_step(g1.model, g1.data)
+        if g1.on_tick is not None:
+            g1.on_tick(g1)
     g1.on_tick = None
     return {
         "speed_mps": speed,

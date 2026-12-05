@@ -14,11 +14,14 @@ simulated G1 puts a palm in its way. Rules and grading: [the project README](../
 ## Run it
 
 ```bash
+uv run python weeks/projects/teams/g1-goalkeeper/train.py                 # train the imitation policy
 uv run weeks/projects/teams/g1-goalkeeper/project.py --no-viewer        # the sweep, headless
 uv run weeks/projects/teams/g1-goalkeeper/project.py --replay yours --speed 6 --aim 0.4 1.0
+uv run weeks/projects/teams/g1-goalkeeper/project.py --replay trained --speed 6 --aim 0.4 1.0
 ```
 
-On a Mac the replay window needs `mjpython` instead of `python`; `--no-viewer` works anywhere.
+Training needs PyTorch from the `rl` extra (`uv sync --extra rl`). On a Mac the replay
+window needs `mjpython` instead of `python`; `--no-viewer` works anywhere.
 
 ## The set-up
 
@@ -35,11 +38,13 @@ On a Mac the replay window needs `mjpython` instead of `python`; `--no-viewer` w
 
 ## What is written and what is not
 
-`project.py` contains the keeper's `crossing` and `yours` functions and the twin. Person 1
-has implemented `throw`, the goal rule, and per-shot measurements (flight time, nearest
-hand, and palm distance at the predicted crossing time). The sweep writes those fields
-to `results.csv`; no full results file exists until the team records its prediction and
-runs the planned experiment.
+`project.py` contains the analytical `yours` keeper, the `trained` keeper and the twin.
+`train.py` learns arm joint targets from reachable IK demonstrations and saves the policy
+in `policy.pt`. The trained keeper predicts an initial arm pose and refines it against
+MuJoCo's current kinematics before moving. Person 1 has implemented `throw`, the goal
+rule, and per-shot measurements (flight time, nearest hand, and palm distance at the
+predicted crossing time). The sweep writes those fields to `results.csv`; no full results
+file exists until the team records its prediction and runs the planned experiment.
 
 No keeper-vs-twin baseline has been measured yet; the wide-shot check only validates the
 free-flight trajectory.
@@ -80,6 +85,8 @@ rarely edit the same lines.
 - Owns `yours`, `crossing`, `REACH_SECONDS`, `DELAY`.
 - The basic `crossing` and `yours` functions are implemented; continue with the chosen
   experiment variable (delay, reach speed, state noise, or lean).
+- The `trained` controller is a supervised imitation of the IK reach; regenerate its
+  policy with `train.py` after changing the demonstrations or network.
 - Read `reach` and `_reach_pose` in `src/soc4180/actions.py` and be able to explain the
   arm IK line by line in the presentation.
 - After the first sweep, find out which shots are conceded and why (which aim points,

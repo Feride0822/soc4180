@@ -2,14 +2,15 @@
 
     uv run weeks/projects/teams/g1-goalkeeper/test_keeper.py
 
-None of these counts saves of `yours` against the twin, so they may be run before the
-prediction is written. They check that each piece of the keeper does its job:
+This focused catch regression is not the project sweep, so it may be run before the
+prediction is written. The checks cover:
 
     1. crossing     predicts where the real simulated ball crosses the hand plane
     2. to_robot     is the inverse of g1.to_world, also after the robot has turned
     3. choose_hand  picks the hand on the ball's side
     4. the reach    how close the palm gets to each aim point, how fast, and falls
-    5. a fall       does the shot keep being simulated after the keeper falls?
+    5. trained      does the learned keeper save a known shot that the twin concedes?
+    6. a fall       does the shot keep being simulated after the keeper falls?
 
 It writes nothing to results.csv.
 """
@@ -125,8 +126,19 @@ def test_reach(g1):
 
 
 # --------------------------------------------------------------------------- 5
+def test_trained_policy(g1):
+    print("5. the trained policy saves a known shot that the twin concedes")
+    trained = P.run_once(g1, P.trained, 6.0, (0.3, 1.0), 0)
+    twin = P.run_once(g1, P.twin, 6.0, (0.3, 1.0), 0)
+    check("trained save", trained["saved"] == 1 and trained["fell"] == 0
+          and twin["saved"] == 0,
+          f"trained saved={trained['saved']} fell={trained['fell']}; "
+          f"twin saved={twin['saved']}")
+
+
+# --------------------------------------------------------------------------- 6
 def test_fall(g1):
-    print("5. after a fall, is the shot still simulated to the end?")
+    print("6. after a fall, is the shot still simulated to the end?")
     pelvis = g1.model.body("pelvis").id
 
     def falling_keeper(robot, pos, vel):
@@ -150,7 +162,8 @@ def test_fall(g1):
 
 def main() -> int:
     g1 = G1()
-    for test in (test_crossing, test_to_robot, test_choose_hand, test_reach, test_fall):
+    for test in (test_crossing, test_to_robot, test_choose_hand, test_reach,
+                 test_trained_policy, test_fall):
         test(g1)
         print()
     print(f"{sum(results)} of {len(results)} checks passed")
