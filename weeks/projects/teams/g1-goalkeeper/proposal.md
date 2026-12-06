@@ -68,7 +68,7 @@ is run once per speed, aim and seed and compared with `yours` at every delay.
   laptop, so we keep all five speeds and the 0.05 s delay step; the fallback (3, 6,
   10 m/s and a 0.1 s step) is not needed.
 
-## 5. The check rule (frozen in a commit before the final runs, week 14)
+## 5. The check rule 
 
 > PASS if, at 6 m/s with `DELAY` = 0.15 s (our predicted longest delay), `yours` saves at
 > least 3 more of 36 shots than the twin in every seed, and the keeper falls in none of

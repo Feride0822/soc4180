@@ -57,7 +57,7 @@ QUESTION = ("At each shot speed, what is the longest reaction delay between the 
 PREDICTION = ("0.15 s at 6 m/s: the ball travels 2.7 m to the hand plane in 2.7 / 6 = 0.45 s "
               "and the arm needs about 0.30 s, so the longest delay is 0.45 - 0.30 = 0.15 s "
               "(general rule: 2.7 / speed - 0.30 s). Written 2026-12-06, before the first sweep.")
-# The CHECK rule (draft; frozen in a commit before the final runs, week 14): PASS if, at
+# The CHECK rule : PASS if, at
 # CHECK_SPEED with DELAY = CHECK_DELAY (our predicted longest delay), yours saves at least
 # MARGIN more of the 36 shots than the twin IN EVERY SEED, and yours falls in none of them.
 CHECK_SPEED = 6.0
