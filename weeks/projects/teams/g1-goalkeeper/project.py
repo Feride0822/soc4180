@@ -399,8 +399,12 @@ def main(argv=None) -> int:
                    and r["seed"] == seed and r["delay_s"] == delay)
 
     def passes(speed, delay):
-        """The question's test for one cell: yours >= twin + MARGIN in every seed."""
-        return all(total("yours", speed, s, delay) >= total("twin", speed, s) + MARGIN for s in args.seeds)
+        """The question's test for one cell: yours >= twin + MARGIN in every seed, and yours
+        falls in none of the cell's shots (team decision 2026-12-06, option B: a save that
+        ends with the keeper on the floor does not count, the same as the CHECK rule)."""
+        return all(total("yours", speed, s, delay) >= total("twin", speed, s) + MARGIN
+                   and total("yours", speed, s, delay, "fell") == 0
+                   for s in args.seeds)
 
     n = len(AIMS)
     seeds = ", ".join(str(s) for s in args.seeds)

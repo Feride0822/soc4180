@@ -10,6 +10,10 @@
 
 We measure the longest reaction delay (in seconds) at which the keeper still saves at least
 3 more of 36 shots than the twin, separately for each shot speed (in m/s).
+A cell (one speed and one delay) passes only if this holds in every seed **and the keeper
+falls in none of its shots**: a save that ends with the keeper on the floor does not count
+(decided by the team on 2026-12-06, before the first full sweep, the same as the check rule
+in section 5).
 
 ## 2. The prediction (written before the first real run)
 
@@ -56,10 +60,13 @@ is run once per speed, aim and seed and compared with `yours` at every delay.
   every seed is not one lucky set of aims.
 - Size: 13 delays × 5 speeds × 36 aims × 3 seeds = 7,020 shots of `yours`, plus
   5 × 36 × 3 = 540 shots of the twin.
-- One shot simulates 2.5 s; its wall-clock time and the whole sweep's are not measured
-  yet. Measured in week 12: **no**. Before the full sweep we time a small run (6 m/s,
-  one seed, 36 shots per keeper) and write the numbers here; if the full sweep is too
-  slow for a laptop, we drop to the speeds 3, 6 and 10 m/s first.
+- One shot simulates 2.5 s. Measured on 2026-12-06 (week 12): a small run at 6 m/s,
+  seed 0, delay 0 (36 shots of `yours` + 36 of the twin = 72 shots) took **27 s** of
+  wall-clock time on an Ubuntu 24.04 laptop (Intel Core i5-11400H), about **0.37 s per
+  shot**. Every shot simulates the same 2.5 s whatever the speed or delay, so the full
+  sweep of 7,560 shots should take about 7,560 × 0.37 s ≈ **47 min**. That fits on one
+  laptop, so we keep all five speeds and the 0.05 s delay step; the fallback (3, 6,
+  10 m/s and a 0.1 s step) is not needed.
 
 ## 5. The check rule (frozen in a commit before the final runs, week 14)
 
@@ -79,6 +86,8 @@ raise the margin before the rule is frozen.
   at least 3 more than the twin at delay 0, there is no delay to measure; we then
   measure which aim points the keeper can save (the reachable region) and report that,
   or improve the reach coverage first.
+  Tested on 2026-12-06 at 6 m/s, seed 0, delay 0: `yours` saved 22 of 36 and the
+  twin 8 (margin 14, no falls), so at 6 m/s the question is measurable.
 - The save is decided by a contact, so one shot is chaotic: we count saves out of 36
   per cell and never compare single shots.
 - A fast reach may tip the robot over. If it does at the speeds we care about, the
