@@ -3,6 +3,7 @@
     uv run weeks/projects/teams/g1-goalkeeper/project.py                 # sweep, table, results.csv, replay
     uv run weeks/projects/teams/g1-goalkeeper/project.py --no-viewer     # headless
     uv run weeks/projects/teams/g1-goalkeeper/project.py --speeds 4 8 --seeds 0 1 2 --no-viewer
+    uv run weeks/projects/teams/g1-goalkeeper/project.py --speeds 6 --seeds 0 --delays 0 0.15 --no-viewer   # a small timed run
     uv run weeks/projects/teams/g1-goalkeeper/project.py --replay yours --speed 6 --aim 0.4 1.0
 
 Term project (catalogue entry P14, our own proposal), built on the course's actions
@@ -50,13 +51,22 @@ HERE = pathlib.Path(__file__).resolve().parent
 # =============================================================================
 # 1. The question and the prediction. FILL IN THE PREDICTION BEFORE THE FIRST RUN.
 # =============================================================================
-QUESTION = ("How fast a shot can the G1 save by reaching to the predicted crossing "
-            "point, compared with standing still?")
-PREDICTION = "<write it in proposal.md first: a number, a unit and the reason>"
-# The CHECK rule (draft; freeze it in week 14): PASS if, at every speed up to CHECK_SPEED,
-# yours saves at least MARGIN more shots than the twin (summed over aims and seeds).
+QUESTION = ("At each shot speed, what is the longest reaction delay between the shot and the start "
+            "of the reach at which the G1 goalkeeper still saves at least 3 more of 36 shots than "
+            "a keeper that stands still?")
+PREDICTION = ("0.15 s at 6 m/s: the ball travels 2.7 m to the hand plane in 2.7 / 6 = 0.45 s "
+              "and the arm needs about 0.30 s, so the longest delay is 0.45 - 0.30 = 0.15 s "
+              "(general rule: 2.7 / speed - 0.30 s). Written 2026-12-06, before the first sweep.")
+# The CHECK rule (draft; frozen in a commit before the final runs, week 14): PASS if, at
+# CHECK_SPEED with DELAY = CHECK_DELAY (our predicted longest delay), yours saves at least
+# MARGIN more of the 36 shots than the twin IN EVERY SEED, and yours falls in none of them.
 CHECK_SPEED = 6.0
-MARGIN = 3
+CHECK_DELAY = 0.15
+MARGIN = 3                           # provisional: check it against the twin's spread first
+
+# The sweep (proposal section 4): the reaction delays tried for yours, and the seeds.
+DELAYS = [round(0.05 * i, 2) for i in range(13)]   # 0, 0.05, ..., 0.6 s
+SEEDS = [0, 1, 2]
 
 # The world of the experiment. The opening is a simple, centre-based 1.5 m square:
 # it is wide enough to count central and edge aims while leaving misses measurable.
@@ -339,24 +349,43 @@ def run_once(g1, controller, speed, aim, seed, *, frames=None):
 # 4. The method: sweep, write results.csv, print the table, decide the CHECK.
 # =============================================================================
 def main(argv=None) -> int:
+    global DELAY                                # yours() reads it; the sweep sets it
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--speeds", type=float, nargs="+", default=SPEEDS)
-    ap.add_argument("--seeds", type=int, nargs="+", default=[0])
+    ap.add_argument("--delays", type=float, nargs="+", default=DELAYS,
+                    help="reaction delays tried for yours (s)")
+    ap.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
+    ap.add_argument("--with-trained", action="store_true",
+                    help="also run the trained keeper once per shot (not part of the question; needs torch)")
     ap.add_argument("--out", default=str(HERE / "results.csv"))
     ap.add_argument("--no-viewer", action="store_true")
     ap.add_argument("--replay", choices=list(CONTROLLERS), default="yours")
     ap.add_argument("--speed", type=float, default=6.0, help="the speed of the replayed shot")
     ap.add_argument("--aim", type=float, nargs=2, default=[0.3, 1.0], metavar=("Y", "Z"))
     args = ap.parse_args(argv)
+    delays = sorted({round(d, 3) for d in args.delays})
 
     print(f"QUESTION   {QUESTION}\nPREDICTION {PREDICTION}\n")
     g1 = KeeperG1()                             # one robot, reset before every shot
     rows, t0 = [], time.time()
-    for name, ctl in CONTROLLERS.items():
+    base_delay = DELAY
+    try:
         for seed in args.seeds:
             for speed in args.speeds:
+                # The twin never moves its arm, so the delay cannot change it: run it once.
                 for aim in AIMS:
-                    rows.append({"controller": name, **run_once(g1, ctl, speed, aim, seed)})
+                    rows.append({"controller": "twin", "delay_s": "", **run_once(g1, twin, speed, aim, seed)})
+                if args.with_trained:           # trained ignores DELAY: also run it once
+                    for aim in AIMS:
+                        rows.append({"controller": "trained", "delay_s": "",
+                                     **run_once(g1, trained, speed, aim, seed)})
+                for delay in delays:            # the question's variable
+                    DELAY = delay
+                    for aim in AIMS:
+                        rows.append({"controller": "yours", "delay_s": delay,
+                                     **run_once(g1, yours, speed, aim, seed)})
+    finally:
+        DELAY = base_delay
 
     out = pathlib.Path(args.out)
     with out.open("w", newline="", encoding="utf-8") as fh:
@@ -364,17 +393,40 @@ def main(argv=None) -> int:
         w.writeheader(); w.writerows(rows)
     print(f"{len(rows)} shots in {time.time() - t0:.0f} s -> {out}\n")
 
-    n = len(AIMS) * len(args.seeds)
-    count = lambda name, speed, key: sum(r[key] for r in rows if r["controller"] == name and r["speed_mps"] == speed)
-    print(f"{'speed (m/s)':>12}  {'yours saved':>12}  {'twin saved':>11}  {'yours fell':>10}  {'twin fell':>9}   of {n} shots")
-    verdicts = []
+    def total(name, speed, seed, delay="", key="saved"):
+        """Sum one column over the 36 aims of one cell (keeper, speed, seed, delay)."""
+        return sum(r[key] for r in rows if r["controller"] == name and r["speed_mps"] == speed
+                   and r["seed"] == seed and r["delay_s"] == delay)
+
+    def passes(speed, delay):
+        """The question's test for one cell: yours >= twin + MARGIN in every seed."""
+        return all(total("yours", speed, s, delay) >= total("twin", speed, s) + MARGIN for s in args.seeds)
+
+    n = len(AIMS)
+    seeds = ", ".join(str(s) for s in args.seeds)
     for speed in args.speeds:
-        y, tw = count("yours", speed, "saved"), count("twin", speed, "saved")
-        print(f"{speed:>12g}  {y:>12}  {tw:>11}  {count('yours', speed, 'fell'):>10}  {count('twin', speed, 'fell'):>9}")
-        if speed <= CHECK_SPEED:
-            verdicts.append(y >= tw + MARGIN)
-    print(f"\nCHECK {'PASS' if verdicts and all(verdicts) else 'FAIL'}  (rule: at every speed up to "
-          f"{CHECK_SPEED:g} m/s, yours saves >= twin + {MARGIN} shots)")
+        twin_saves = [total("twin", speed, s) for s in args.seeds]
+        print(f"speed {speed:g} m/s, saves of {n} per seed (seeds {seeds}); twin {twin_saves}")
+        print(f"   {'delay (s)':>9}  {'yours saved':>14}  {'yours - twin':>14}  {'yours fell':>10}  pass")
+        longest, unbroken = None, True
+        for delay in delays:
+            ys = [total("yours", speed, s, delay) for s in args.seeds]
+            diff = [y - t for y, t in zip(ys, twin_saves)]
+            fell = sum(total("yours", speed, s, delay, "fell") for s in args.seeds)
+            ok = passes(speed, delay)
+            unbroken = unbroken and ok
+            if unbroken:
+                longest = delay
+            print(f"   {delay:>9g}  {str(ys):>14}  {str(diff):>14}  {fell:>10}  {'yes' if ok else 'no'}")
+        answer = "none (fails at the shortest delay)" if longest is None else f"{longest:g} s"
+        print(f"   longest delay passing at every delay up to it: {answer}\n")
+
+    ran = CHECK_SPEED in args.speeds and round(CHECK_DELAY, 3) in delays
+    ok = ran and passes(CHECK_SPEED, round(CHECK_DELAY, 3)) and not any(
+        total("yours", CHECK_SPEED, s, round(CHECK_DELAY, 3), "fell") for s in args.seeds)
+    print(f"CHECK {'PASS' if ok else 'FAIL'}  (rule: at {CHECK_SPEED:g} m/s with delay {CHECK_DELAY:g} s, "
+          f"yours saves >= twin + {MARGIN} of {n} in every seed and never falls)"
+          + ("" if ran else f"  [not evaluated: {CHECK_SPEED:g} m/s or {CHECK_DELAY:g} s was not in this sweep]"))
 
     if args.no_viewer or soc4180.is_colab():
         return 0

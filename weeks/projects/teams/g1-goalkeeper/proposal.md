@@ -1,51 +1,87 @@
 # Project proposal (one page)
 
-**Team:** g1-goalkeeper · **Members:** <name 1>, <name 2>, <name 3>, <name 4> · **Catalogue entry:** P14 (our own) · **Date:** <YYYY-MM-DD>
+**Team:** g1-goalkeeper · **Members:** Ismoilova Oqila, Jumanov Kamronbek, Akbarov Temur, Abdulazizova Nilufarbonu · **Catalogue entry:** P14 (our own) · **Date:** 2026-12-06
 
-## 1. The question (one sentence)
+## 1. The question
 
-> How much reaction delay can the G1 goalkeeper afford: at each shot speed, what is the
-> longest delay between the shot and the start of the reach at which it still saves
-> clearly more shots than a keeper that stands still?
+> At each shot speed, what is the longest reaction delay between the shot and the start of
+> the reach at which the G1 goalkeeper still saves at least 3 more of 36 shots than a
+> keeper that stands still?
 
-The quantity that answers it, and its unit: the longest reaction delay (s) at which
-`yours` saves at least 3 more of 36 shots than the twin, per shot speed (m/s).
-
-*(This is a draft. The team may replace it with another goalkeeper question from
-`README.md`, section "Questions we could ask".)*
+We measure the longest reaction delay (in seconds) at which the keeper still saves at least
+3 more of 36 shots than the twin, separately for each shot speed (in m/s).
 
 ## 2. The prediction (written before the first real run)
 
-> We predict <number + unit>, because <the reason, from a lecture, a measurement or the
-> physics>.
+> We predict **0.15 s at 6 m/s**, because the ball starts 3.0 m from the robot and must reach
+> the hand plane at x = 0.30 m, so it travels 2.7 m in 2.7 / 6 = 0.45 s, and the arm needs
+> about 0.30 s to arrive. 0.45 − 0.30 = 0.15 s.
+>
+> The same rule at every speed, longest delay ≈ 2.7 / speed − 0.30 s:
+>
+> | Shot speed (m/s) | Flight to the hand plane (s) | Predicted longest delay (s) |
+> | --- | --- | --- |
+> | 3 | 0.90 | 0.60 |
+> | 4 | 0.68 | 0.38 |
+> | **6** | **0.45** | **0.15** |
+> | 8 | 0.34 | 0.04 |
+> | 10 | 0.27 | none: the ball arrives before the arm (0.27 < 0.30 s) |
+>
+> This assumes the arm's travel time is the only limit. Aim points the arm cannot reach
+> should end the same way for both keepers at every delay (conceded, or blocked by the
+> body), so we expect them not to move the predicted delay. If they leave fewer than 3 shots for the keeper to win, the margin
+> cannot be met at any delay (see the risks).
 
-**Not written yet. Nobody runs a sweep until this line is filled in and dated.**
+Two rows can only be confirmed, not refuted from above: at 3 m/s the prediction equals the
+top of the sweep (0.6 s), so the sweep can show "at least 0.6 s" but nothing longer; at
+10 m/s "none" means `yours` should not beat the twin by 3 even at delay 0.
+
+Written 2026-12-06, before the first real sweep.
 
 ## 3. The twin
 
-The same robot, the same shots (speed, aim, seed); the twin stands still. Only the
-keeper's reach differs.
+The same run with exactly one thing changed: `yours` reaches a palm to the predicted
+crossing point, and the twin does not move its arm. Everything else (robot, shot speed,
+aim, seed, the 2.5 s window) stays the same. The twin does not depend on the delay, so it
+is run once per speed, aim and seed and compared with `yours` at every delay.
 
 ## 4. The experiment
 
 - Starts from: `project.py` in this folder (the actions library `soc4180.actions`,
-  shaped like `templates/project_template.py`)
-- Sweep: reaction delay `DELAY` 0 .. 0.6 s, at shot speeds 3, 4, 6, 8, 10 m/s, over 36
-  aim points (y -0.5 .. 0.5 m; z 0.3, 0.45, 0.6, 0.8, 1.0, 1.2 m)
-- Repeats: 3 seeds (each seed moves every aim by up to 3 cm)
-- One shot takes about <seconds>; the whole sweep takes about <minutes>. Measured in week 12: yes / no.
+  shaped like `templates/project_template.py`).
+- Sweep: reaction delay `DELAY` from 0 to 0.6 s in steps of 0.05 s (13 values), at shot
+  speeds 3, 4, 6, 8, 10 m/s, over 36 aim points (y −0.5 .. 0.5 m; z 0.3, 0.45, 0.6, 0.8,
+  1.0, 1.2 m). The 0.05 s step is fine enough to resolve the 0.04 s prediction at 8 m/s.
+- Repeats: 3 seeds (each seed moves every aim by up to 3 cm), so a result that holds in
+  every seed is not one lucky set of aims.
+- Size: 13 delays × 5 speeds × 36 aims × 3 seeds = 7,020 shots of `yours`, plus
+  5 × 36 × 3 = 540 shots of the twin.
+- One shot simulates 2.5 s; its wall-clock time and the whole sweep's are not measured
+  yet. Measured in week 12: **no**. Before the full sweep we time a small run (6 m/s,
+  one seed, 36 shots per keeper) and write the numbers here; if the full sweep is too
+  slow for a laptop, we drop to the speeds 3, 6 and 10 m/s first.
 
-## 5. The check rule (draft; frozen in week 14)
+## 5. The check rule (frozen in a commit before the final runs, week 14)
 
-> PASS if, at every speed up to 6 m/s and with no delay, ours saves at least 3 more of
-> 36 shots than the twin, in every seed, and the keeper falls in none of them.
+> PASS if, at 6 m/s with `DELAY` = 0.15 s (our predicted longest delay), `yours` saves at
+> least 3 more of 36 shots than the twin in every seed, and the keeper falls in none of
+> them.
+
+The margin of 3 is provisional. The first small run measures how many shots the twin
+saves and how much that count varies between seeds; if the spread is close to 3, we
+raise the margin before the rule is frozen.
 
 ## 6. Risks and the fallback
 
+- **The keeper may not beat the twin even at delay 0.** In a test of the reach alone
+  (ball removed), the palm got within 5 cm of only 10 of 36 aim points: the low shots
+  (z 0.3, 0.45 m) and the highest (z 1.2 m) were never reached. If `yours` does not save
+  at least 3 more than the twin at delay 0, there is no delay to measure; we then
+  measure which aim points the keeper can save (the reachable region) and report that,
+  or improve the reach coverage first.
 - The save is decided by a contact, so one shot is chaotic: we count saves out of 36
   per cell and never compare single shots.
-- A fast reach may tip the robot over. If it
-  does at the speeds we care about, the fallback question is "how fast can the arm move
-  before the keeper falls?".
-- The keeper reads the ball's true position and velocity. If we add a camera or noise
-  and it stops working, the fallback is the delay question with the true state.
+- A fast reach may tip the robot over. If it does at the speeds we care about, the
+  fallback question is "how fast can the arm move before the keeper falls?".
+- Compute: 7,560 shots may be too slow on a laptop. The fallback is fewer speeds
+  (3, 6, 10 m/s) and a 0.1 s delay step, timed before the full run.
