@@ -83,7 +83,7 @@ rarely edit the same lines.
 - **Implemented:** `throw` solves the projectile velocity and writes the ball's
   free-joint `qpos`/`qvel`; it rejects invalid aims, speeds, or models without a ball.
 - **Verified before the first sweep:** at 6 m/s, an untouched wide shot aimed at
-  (y, z) = (2.0, 1.0) m crossed at the 50 Hz control-tick interpolation
+  (y, z) = (2.0, 1.0) m crossed at the 100 Hz control-tick interpolation
   (0.300, 2.000, 0.996) m, within 5 mm of the requested point.
 - **Decided:** the centre-based opening is 1.5 m wide by 1.5 m high and shots are watched
   for 2.5 s; low shots at z = 0.3, 0.45 and 0.6 m are included.

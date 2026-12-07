@@ -6,40 +6,65 @@ Abdulazizova Nilufarbonu · **Catalogue entry:** P14 (our own) · **Date:** 2026
 Every number in this report is printed by a script in this folder from a file the
 experiment wrote: `results.csv` (the sweep, also printed in `sweep_output.txt`),
 `why_falls.csv` (the fall test) and `analysis.py` (sums and comparisons over both). The
-one exception is the arm's reach time, measured by `test_keeper.py` and said so where
-it is used.
+exceptions are the arm's reach time, measured by `test_keeper.py`, and the re-run on a
+second computer (sections 5 and the appendix), whose printout was not saved; both are
+said so where they are used.
 
 ## 1. The question and the prediction
 
-Copied from `proposal.md`, dated 2026-12-06 and committed in 713c7ef, before the sweep
-(committed in 268ea85, 2026-12-07).
+Copied word for word from `proposal.md` (sections 1 and 2), dated 2026-12-06 and
+committed in 713c7ef, before the sweep (committed in 268ea85, 2026-12-07). `yours` is the
+keeper's name in `project.py`.
 
-> **Question.** At each shot speed, what is the longest reaction delay between the shot
-> and the start of the reach at which the G1 goalkeeper still saves at least 3 more of 36
-> shots than a keeper that stands still?
+**The question**
 
-A cell (one speed, one delay) passes when `yours` saves at least 3 more of the 36 shots
-than the twin **in every seed** and **falls in none of them**. The answer for a speed is
-the longest delay that passes, with every shorter delay passing too.
+> At each shot speed, what is the longest reaction delay between the shot and the start of
+> the reach at which the G1 goalkeeper still saves at least 3 more of 36 shots than a
+> keeper that stands still?
 
-> **Prediction.** We predict **0.15 s at 6 m/s**, because the ball travels 2.7 m to the
-> hand plane in 2.7 / 6 = 0.45 s and the arm needs about 0.30 s to arrive:
-> 0.45 − 0.30 = 0.15 s. The same rule at every speed, longest delay ≈ 2.7 / speed − 0.30 s:
+We measure the longest reaction delay (in seconds) at which the keeper still saves at least
+3 more of 36 shots than the twin, separately for each shot speed (in m/s).
+A cell (one speed and one delay) passes only if this holds in every seed **and the keeper
+falls in none of its shots**: a save that ends with the keeper on the floor does not count
+(decided by the team on 2026-12-06, before the first full sweep, the same as the check rule
+in section 5).
 
-| shot speed (m/s) | flight to the hand plane (s) | predicted longest delay (s) |
-| --- | --- | --- |
-| 3 | 0.90 | 0.60 (the top of the sweep) |
-| 4 | 0.68 | 0.38 |
-| **6** | **0.45** | **0.15** |
-| 8 | 0.34 | 0.04 |
-| 10 | 0.27 | none |
+**The prediction (written before the first real run)**
 
-The question did not change. One clarification did: the clause "falls in none of them"
-for every cell appears in `proposal.md` section 1 only from commit 268ea85, the same
-commit as the results, although the text says the team decided it on 2026-12-06. The
-check rule in section 5 contained the no-fall clause from 713c7ef, before the sweep.
-Because git cannot show that the cell clause came first, section 4 gives the answer
-both with and without it.
+> We predict **0.15 s at 6 m/s**, because the ball starts 3.0 m from the robot and must reach
+> the hand plane at x = 0.30 m, so it travels 2.7 m in 2.7 / 6 = 0.45 s, and the arm needs
+> about 0.30 s to arrive. 0.45 − 0.30 = 0.15 s.
+>
+> The same rule at every speed, longest delay ≈ 2.7 / speed − 0.30 s:
+>
+> | Shot speed (m/s) | Flight to the hand plane (s) | Predicted longest delay (s) |
+> | --- | --- | --- |
+> | 3 | 0.90 | 0.60 |
+> | 4 | 0.68 | 0.38 |
+> | **6** | **0.45** | **0.15** |
+> | 8 | 0.34 | 0.04 |
+> | 10 | 0.27 | none: the ball arrives before the arm (0.27 < 0.30 s) |
+>
+> This assumes the arm's travel time is the only limit. Aim points the arm cannot reach
+> should end the same way for both keepers at every delay (conceded, or blocked by the
+> body), so we expect them not to move the predicted delay. If they leave fewer than 3 shots for the keeper to win, the margin
+> cannot be met at any delay (see the risks).
+
+Two rows can only be confirmed, not refuted from above: at 3 m/s the prediction equals the
+top of the sweep (0.6 s), so the sweep can show "at least 0.6 s" but nothing longer; at
+10 m/s "none" means `yours` should not beat the twin by 3 even at delay 0.
+
+Written 2026-12-06, before the first real sweep.
+
+**Dating.** The question and the prediction have not changed since 713c7ef. One sentence
+was added later: "A cell ... passes only if ... falls in none of its shots" appears in
+`proposal.md` only from 268ea85, the commit of the results. The decision itself came
+before the sweep, and two records show it. The check rule in section 5 has contained the
+no-fall clause since 713c7ef. The cell test in `project.py` (`passes()`) gained the
+no-fall clause in 1f1afcf (2026-12-06 23:53), before the results were committed, and the
+sweep ran with it: `sweep_output.txt` marks 6 m/s at 0.25 s "no" although its margins
+are 7, 9 and 9, which fails only on the fall clause. Section 4 still gives the answer both
+with and without the clause, so the reader can see what it changes.
 
 ## 2. The setup
 
@@ -117,9 +142,10 @@ other speeds are in `figures/saves_vs_delay_*mps.png`.*
 
 *Figure 2 (`figures.py`). Every shot at 6 m/s with no delay, by where it was aimed;
 three seeds per aim point. The twin saves only the shots at its body: the two centre
-columns (y ±0.1 m) at the legs (z 0.3–0.6 m) and the torso (z 1.0 m). `yours` adds the
-middle heights (z 0.6–1.0 m) almost everywhere, and some of the highest shots
-(z 1.2 m); it does not save the low shots at the sides.*
+columns (y ±0.1 m) at the legs (z 0.3–0.6 m) and the torso (z 1.0 m). `yours` adds
+every column at z 0.8 and 1.0 m, the inner four columns at z 0.6 m, and some of the
+highest shots (z 1.2 m); it does not save the low shots at the sides (z 0.3–0.45 m, and
+y ±0.5 m at z 0.6 m).*
 
 What the table shows, in margins:
 
@@ -154,7 +180,8 @@ CHECK PASS  (rule: at 6 m/s with delay 0.15 s, yours saves >= twin + 3 of 36 in 
 
 At 6 m/s with 0.15 s, `yours` saved 18, 20, 19 against the twin's 8, 8, 8 (10, 12, 11
 more), with no falls. We re-ran that cell on a second computer (a Mac) and got the same
-counts and the same `CHECK PASS` (appendix).
+counts and the same `CHECK PASS` (appendix). That run's printout was not saved to a
+file, so it is a check we report, not a number this report relies on.
 
 **How well did the prediction do?** Under the team's rule, the measured answer is within
 one 0.05 s step of the prediction at 6 m/s (0.2 s against 0.15 s), at 8 m/s (0 s against
@@ -215,8 +242,9 @@ scene right after the throw. The keeper sees the same shot and makes the same re
 | with the ball (as in the sweep) | 10 of 10 |
 | ball removed, the same reach | **0 of 10** |
 
-The reach alone never tips the robot; the impact does. (The 10 falls also reproduced on a
-second computer, so they are not a quirk of one machine.) Our reading, not measured: a
+The reach alone never tips the robot; the impact does. (`why_falls.csv` was made on a
+different computer from `results.csv`, as the note in `why_falls.py` says, and all 10
+falls happened again there, so they are not a quirk of one machine.) Our reading, not measured: a
 0.4 kg ball at 6–10 m/s hitting an arm stretched 1.2 m up gives the body a push high
 above its feet, more than the balance layer (ankle reflex, CoM feedback) recovers from.
 
@@ -258,7 +286,8 @@ uv run python weeks/projects/teams/g1-goalkeeper/record_demo.py               # 
   Core i5-11400H (`sweep_output.txt`).
 - **Re-run on a second machine** (a MacBook Pro, 2026-12-07): the check cell (6 m/s,
   0.15 s delay, 3 seeds, 216 shots, 55 s) gave the identical counts and `CHECK PASS`:
-  `project.py --speeds 6 --delays 0.15 --no-viewer`.
+  `project.py --speeds 6 --delays 0.15 --no-viewer`. Its printout was not saved, so
+  these figures are as reported by the team member who ran it.
 - **The demo:** `figures.py --demo --speed 6 --delay 0.15` replays the shot in the
   viewer (on a Mac with `mjpython`); `demo.mp4` is the recording of the same shot, the
   keeper on the left, the twin on the right, 4× slow motion.
