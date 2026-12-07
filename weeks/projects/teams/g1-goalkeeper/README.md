@@ -6,10 +6,17 @@ simulated G1 puts a palm in its way. Rules and grading: [the project README](../
 | file | what it is |
 | --- | --- |
 | [`project.py`](project.py) | the experiment: the shot, the keeper, its twin, the sweep, `results.csv`, the table, the `CHECK` line, the replay |
-| [`proposal.md`](proposal.md) | the one-page proposal (draft; the prediction is still empty) |
-| [`report.md`](report.md) | the report template, to fill in |
+| [`proposal.md`](proposal.md) | the proposal: question, the prediction (dated 2026-12-06), the check rule |
+| [`report.md`](report.md) | **the report** |
+| [`results.csv`](results.csv), [`sweep_output.txt`](sweep_output.txt) | the final sweep: 7,560 shots, and the table and `CHECK` line it printed |
+| [`figures.py`](figures.py), [`figures/`](figures/) | the report's figures, drawn from `results.csv`; `--demo` replays a contrasting shot |
+| [`analysis.py`](analysis.py) | every number in the report's results and "why" sections, computed from `results.csv` |
+| [`why_falls.py`](why_falls.py), [`why_falls.csv`](why_falls.csv) | the run that tests what makes the keeper fall (ball removed vs not) |
+| [`record_demo.py`](record_demo.py), [`demo.mp4`](demo.mp4) | the demo recording (fallback if the live viewer fails) |
+| [`test_keeper.py`](test_keeper.py) | tests of the keeper's parts that count no saves |
+| [`watch.py`](watch.py), [`play.py`](play.py) | watch chosen shots; penalty practice (P shoots) in the viewer |
+| [`train.py`](train.py), `policy.pt` | the `trained` keeper (imitation of the IK keeper); not part of the question |
 | [`checklist.md`](checklist.md) | what is checked before we present |
-| `results.csv` | written by `project.py`; not there until someone runs it |
 
 ## Run it
 
@@ -18,6 +25,10 @@ uv run python weeks/projects/teams/g1-goalkeeper/train.py                 # trai
 uv run weeks/projects/teams/g1-goalkeeper/project.py --no-viewer        # the sweep, headless
 uv run weeks/projects/teams/g1-goalkeeper/project.py --replay yours --speed 6 --aim 0.4 1.0
 uv run weeks/projects/teams/g1-goalkeeper/project.py --replay trained --speed 6 --aim 0.4 1.0
+uv run python weeks/projects/teams/g1-goalkeeper/figures.py               # the figures from results.csv
+uv run python weeks/projects/teams/g1-goalkeeper/analysis.py              # the report's numbers
+uv run python weeks/projects/teams/g1-goalkeeper/why_falls.py             # the fall test, about 10 s
+uv run python weeks/projects/teams/g1-goalkeeper/record_demo.py           # demo.mp4
 ```
 
 Training needs PyTorch from the `rl` extra (`uv sync --extra rl`). On a Mac the replay
@@ -43,11 +54,11 @@ window needs `mjpython` instead of `python`; `--no-viewer` works anywhere.
 in `policy.pt`. The trained keeper predicts an initial arm pose and refines it against
 MuJoCo's current kinematics before moving. Person 1 has implemented `throw`, the goal
 rule, and per-shot measurements (flight time, nearest hand, and palm distance at the
-predicted crossing time). The sweep writes those fields to `results.csv`; no full results
-file exists until the team records its prediction and runs the planned experiment.
+predicted crossing time).
 
-No keeper-vs-twin baseline has been measured yet; the wide-shot check only validates the
-free-flight trajectory.
+**Status (2026-12-07):** the prediction was committed on 2026-12-06 (commit 713c7ef),
+the full sweep ran afterwards (commit 268ea85, `results.csv`), and the check printed
+`CHECK PASS`. The results and their explanation are in [`report.md`](report.md).
 
 ## Questions we could ask (pick one in week 12)
 
