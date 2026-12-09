@@ -324,6 +324,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--demo", action="store_true", help="choose a contrasting shot and replay yours, then twin")
     args = parser.parse_args(argv)
 
+    # The figures are only saved, never shown: draw off screen. Without this, `mjpython`
+    # (needed on a Mac for --demo) fails, because it runs this script off the main thread
+    # and matplotlib's macOS backend can only open figures on the main thread.
+    import matplotlib
+    matplotlib.use("Agg")
+
     rows = read_results(args.csv)
     speeds = [args.speed] if args.speed is not None else sorted(
         {number(row, "speed_mps") for row in rows}

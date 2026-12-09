@@ -49,7 +49,7 @@ from soc4180.models import robot_path
 HERE = pathlib.Path(__file__).resolve().parent
 
 # =============================================================================
-# 1. The question and the prediction. FILL IN THE PREDICTION BEFORE THE FIRST RUN.
+# 1. The question and the prediction. 
 # =============================================================================
 QUESTION = ("At each shot speed, what is the longest reaction delay between the shot and the start "
             "of the reach at which the G1 goalkeeper still saves at least 3 more of 36 shots than "
